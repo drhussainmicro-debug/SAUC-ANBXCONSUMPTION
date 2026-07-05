@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAUC Antimicrobial Consumption Dashboard</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0F6E56">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="SAUC AMC">
+<link rel="apple-touch-icon" href="apple-touch-icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#F1F4F2; --surface:#FFFFFF; --surface-2:#F7F9F8;
+    --ink:#17241F; --ink-2:#54635C; --ink-3:#8A968F;
+    --line:#E2E7E3; --line-2:#D3DAD5;
+    --brand:#0F6E56; --brand-soft:#E4F0EC;
+    --inj:#167C67; --oral:#46618C;
+    --access:#2E7D46; --watch:#D98A1F; --reserve:#C0392B;
+    --access-bg:#E9F3EC; --watch-bg:#FBF0DE; --reserve-bg:#F8E7E4;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:'Inter',system-ui,sans-serif; line-height:1.55; -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1120px; margin:0 auto; padding:24px 20px 64px;}
+
+  header.top{display:flex; justify-content:space-between; align-items:flex-end; gap:18px; flex-wrap:wrap; padding-bottom:16px; border-bottom:2px solid var(--ink);}
+  .eyebrow{font-family:'IBM Plex Mono',monospace; font-size:11.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--brand); margin:0 0 7px;}
+  h1{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:30px; line-height:1.05; letter-spacing:-.01em; margin:0;}
+  .sub{font-size:13.5px; color:var(--ink-2); margin:7px 0 0;}
+  .aware-key{display:flex; gap:13px; flex-wrap:wrap;}
+  .kchip{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-2);}
+  .kdot{width:11px; height:11px; border-radius:3px;}
+
+  /* toolbar */
+  .toolbar{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:18px; padding:12px 14px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);}
+  .tb-group{display:flex; align-items:center; gap:8px;}
+  .tb-label{font-size:11.5px; color:var(--ink-3); text-transform:uppercase; letter-spacing:.05em;}
+  .spacer{flex:1;}
+  .seg{display:inline-flex; background:var(--surface-2); border:1px solid var(--line); border-radius:8px; padding:3px;}
+  .seg button{font-family:'Inter'; font-size:12.5px; border:none; background:transparent; color:var(--ink-2); padding:5px 12px; border-radius:6px; cursor:pointer; transition:all .15s;}
+  .seg button[aria-pressed="true"]{background:var(--surface); color:var(--ink); font-weight:500; box-shadow:0 1px 2px rgba(0,0,0,.06);}
+  select.pill,button.pill{font-family:'Inter'; font-size:13px; color:var(--ink); background:var(--surface); border:1px solid var(--line-2); border-radius:8px; padding:7px 11px; cursor:pointer; transition:border-color .15s,background .15s;}
+  select.pill:hover,button.pill:hover{border-color:var(--ink-3);}
+  button.pill.primary{background:var(--brand); color:#fff; border-color:var(--brand);}
+  button.pill.primary:hover{background:#0c5a47;}
+
+  /* tabs */
+  .tabs{display:flex; gap:4px; margin-top:20px;}
+  .tabs button{font-family:'Space Grotesk',sans-serif; font-size:14px; font-weight:500; border:none; background:transparent; color:var(--ink-3); padding:9px 16px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px;}
+  .tabs button[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--brand);}
+
+  .kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:13px; margin-top:20px;}
+  .kpi{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:15px 17px;}
+  .kpi .lab{font-size:11.5px; color:var(--ink-3); text-transform:uppercase; letter-spacing:.05em; margin:0;}
+  .kpi .num{font-family:'IBM Plex Mono',monospace; font-weight:500; font-size:25px; margin:6px 0 2px; letter-spacing:-.01em;}
+  .kpi .delta{font-size:12px; color:var(--ink-2);}
+  .kpi .delta.up{color:var(--reserve);} .kpi .delta.dn{color:var(--access);}
+
+  .grid{display:grid; gap:15px; margin-top:20px;}
+  .g2{grid-template-columns:1fr 1fr;}
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:17px 19px;}
+  .card-head{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:2px; flex-wrap:wrap;}
+  .card h2{font-family:'Space Grotesk',sans-serif; font-size:15.5px; font-weight:500; margin:0;}
+  .card .note{font-size:12px; color:var(--ink-3); margin:2px 0 0;}
+  .chart-box{position:relative; width:100%; margin-top:12px;}
+  .legend{display:flex; flex-wrap:wrap; gap:15px; font-size:12px; color:var(--ink-2); margin-top:2px;}
+  .legend span{display:flex; align-items:center; gap:6px;} .legend i{width:10px; height:10px; border-radius:2px; display:inline-block;}
+  .metric-tag{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--brand); background:var(--brand-soft); padding:2px 9px; border-radius:20px;}
+
+  /* data grid */
+  .data-note{font-size:12.5px; color:var(--ink-2); background:var(--brand-soft); border-left:3px solid var(--brand); padding:9px 14px; border-radius:0 8px 8px 0; margin:16px 0;}
+  .grid-tools{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;}
+  .table-scroll{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface);}
+  table.edit{border-collapse:collapse; font-size:13px; min-width:100%;}
+  table.edit th,table.edit td{border-bottom:1px solid var(--line); border-right:1px solid var(--line); padding:0; white-space:nowrap;}
+  table.edit thead th{background:var(--surface-2); font-weight:500; color:var(--ink-2); font-size:11.5px; text-transform:uppercase; letter-spacing:.03em; padding:8px 10px; text-align:left; position:relative;}
+  table.edit thead th.per{min-width:96px;}
+  table.edit td input,table.edit td select{width:100%; border:none; background:transparent; font-family:'Inter'; font-size:13px; color:var(--ink); padding:8px 10px; outline:none;}
+  table.edit td input.num{font-family:'IBM Plex Mono',monospace; text-align:right;}
+  table.edit td input:focus,table.edit td select:focus{background:var(--brand-soft);}
+  table.edit td.name-cell{min-width:230px;}
+  table.edit td select{cursor:pointer;}
+  .col-del,.row-del{background:none; border:none; color:var(--ink-3); cursor:pointer; font-size:14px; padding:2px 5px; border-radius:5px; line-height:1;}
+  .col-del:hover,.row-del:hover{color:var(--reserve); background:var(--reserve-bg);}
+  .per-head{display:flex; align-items:center; gap:4px;}
+  .per-head input{width:74px!important; font-weight:500; text-transform:none; letter-spacing:0; color:var(--ink)!important; padding:4px 6px!important;}
+  .add-row-btn{margin-top:12px;}
+  .tag{display:inline-block; font-size:11px; padding:2px 9px; border-radius:20px; font-weight:500;}
+  .tag.Access{background:var(--access-bg); color:#1F5A31;} .tag.Watch{background:var(--watch-bg); color:#9A5E12;} .tag.Reserve{background:var(--reserve-bg); color:#8E2318;}
+
+  footer{margin-top:36px; padding-top:16px; border-top:1px solid var(--line); font-size:12.5px; color:var(--ink-3); display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap;}
+  .hidden{display:none!important;}
+
+  @media (max-width:780px){ h1{font-size:24px;} .kpis{grid-template-columns:repeat(2,1fr);} .g2{grid-template-columns:1fr;} }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+  @media print{
+    body{background:#fff;}
+    .no-print{display:none!important;}
+    #tabData{display:none!important;}
+    #tabDash{display:block!important;}
+    .card,.kpi{border-color:#ccc; break-inside:avoid;}
+    .wrap{max-width:100%;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <p class="eyebrow">Ministry of Health · State of Kuwait</p>
+      <h1>SAUC Antimicrobial Consumption Dashboard</h1>
+      <p class="sub">Sabah Al-Ahmad Urology Centre · dispensing &amp; DDD analysis</p>
+    </div>
+    <div class="aware-key no-print">
+      <span class="kchip"><span class="kdot" style="background:var(--access)"></span>Access</span>
+      <span class="kchip"><span class="kdot" style="background:var(--watch)"></span>Watch</span>
+      <span class="kchip"><span class="kdot" style="background:var(--reserve)"></span>Reserve</span>
+    </div>
+  </header>
+
+  <div class="toolbar no-print">
+    <div class="tb-group">
+      <span class="tb-label">Metric</span>
+      <div class="seg" role="group" aria-label="Metric">
+        <button id="mUnits" aria-pressed="true">Dispensing units</button>
+        <button id="mDdd" aria-pressed="false">DDD</button>
+      </div>
+    </div>
+    <div class="tb-group">
+      <span class="tb-label">Segment</span>
+      <select id="segSel" class="pill" aria-label="Segment"></select>
+      <button id="segAdd" class="pill" title="Add segment">＋</button>
+    </div>
+    <div class="spacer"></div>
+    <button id="installBtn" class="pill primary hidden">⤓ Install app</button>
+    <div class="tb-group">
+      <button id="exXlsx" class="pill">Export Excel</button>
+      <button id="exPdf" class="pill">Print / PDF</button>
+      <button id="saveJson" class="pill">Save</button>
+      <button id="loadJson" class="pill">Load</button>
+      <input type="file" id="fileIn" accept="application/json" class="hidden">
+    </div>
+  </div>
+
+  <div class="tabs no-print" role="tablist">
+    <button id="btnDash" role="tab" aria-selected="true">Dashboard</button>
+    <button id="btnData" role="tab" aria-selected="false">Data &amp; editing</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <section id="tabDash">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-head">
+          <div><h2>Total consumption by period</h2><p class="note" id="totNote">Injection vs oral antibacterials</p></div>
+          <div class="legend"><span><i style="background:var(--inj)"></i>Injection</span><span><i style="background:var(--oral)"></i>Oral</span><span class="metric-tag" id="mtag1">units</span></div>
+        </div>
+        <div class="chart-box" style="height:300px;"><canvas id="cTotals" role="img" aria-label="Bar chart of injection and oral antibacterial consumption by period"></canvas></div>
+      </div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <div class="card-head"><div><h2>Injectable — AWaRe mix</h2><p class="note">Share by WHO category</p></div></div>
+        <div class="legend"><span><i style="background:var(--access)"></i>Access</span><span><i style="background:var(--watch)"></i>Watch</span><span><i style="background:var(--reserve)"></i>Reserve</span></div>
+        <div class="chart-box" style="height:250px;"><canvas id="cInj" role="img" aria-label="Stacked bar of injectable antibacterials by AWaRe category"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Oral — AWaRe mix</h2><p class="note">Share by WHO category</p></div></div>
+        <div class="legend"><span><i style="background:var(--access)"></i>Access</span><span><i style="background:var(--watch)"></i>Watch</span><span><i style="background:var(--reserve)"></i>Reserve</span></div>
+        <div class="chart-box" style="height:250px;"><canvas id="cOral" role="img" aria-label="Stacked bar of oral antibacterials by AWaRe category"></canvas></div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-head">
+          <div><h2>Top antibiotics</h2><p class="note">Ranked by total across all periods</p></div>
+          <div class="seg no-print" role="group" aria-label="Form"><button id="segTopInj" aria-pressed="true">Injection</button><button id="segTopOral" aria-pressed="false">Oral</button></div>
+        </div>
+        <div class="chart-box" style="height:440px;"><canvas id="cTop" role="img" aria-label="Horizontal bar of top antibiotics by total"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATA -->
+  <section id="tabData" class="hidden">
+    <div class="data-note" id="dataNote"></div>
+    <div class="grid-tools">
+      <button id="addPeriod" class="pill">＋ Add period (year / month)</button>
+      <span class="tb-label">DDD defaults are editable — verify against the WHO ATC/DDD index.</span>
+    </div>
+    <div class="table-scroll">
+      <table class="edit">
+        <thead><tr id="headRow"></tr></thead>
+        <tbody id="editBody"></tbody>
+      </table>
+    </div>
+    <button id="addDrug" class="pill primary add-row-btn">＋ Add antibiotic</button>
+  </section>
+
+  <footer>
+    <span>Prepared by Ph. Heba Keshkal · Reviewed by Dr. Hussain Alshamari</span>
+    <span id="footMeta">WHO AWaRe classification</span>
+  </footer>
+</div>
+
+<script>
+/* ================= state ================= */
+var KEY='sauc_amc_v1';
+var uid=function(){return 'x'+Math.random().toString(36).slice(2,9);};
+
+/* seed: [name, class, form, aware, strength_mg, ddd_mg, [2023,2024,2025]] */
+var SEED=[
+ ["Ceftriaxone 1 g","Antibacterial","Injection","Watch",1000,2000,[4000,4200,4800]],
+ ["Gentamicin 80 mg","Antibacterial","Injection","Access",80,240,[900,800,450]],
+ ["Meropenem 1 g","Antibacterial","Injection","Watch",1000,3000,[650,650,700]],
+ ["Amikacin 500 mg","Antibacterial","Injection","Access",500,1000,[720,660,600]],
+ ["Piperacillin/Tazobactam 4.5 g","Antibacterial","Injection","Watch",4500,14000,[700,550,450]],
+ ["Ciprofloxacin 200 mg","Antibacterial","Injection","Watch",200,800,[330,260,290]],
+ ["Metronidazole 500 mg","Antibacterial","Injection","Access",500,1500,[420,140,180]],
+ ["Amoxicillin/Clavulanic acid 1.2 g","Antibacterial","Injection","Access",1200,3000,[210,190,220]],
+ ["Vancomycin 500 mg","Antibacterial","Injection","Watch",500,2000,[140,150,160]],
+ ["Colistimethate 150 mg","Antibacterial","Injection","Reserve",150,0,[40,80,50]],
+ ["Cefazolin 1 g","Antibacterial","Injection","Access",1000,3000,[0,0,110]],
+ ["Clindamycin 600 mg","Antibacterial","Injection","Access",600,1800,[0,25,60]],
+ ["Levofloxacin 500 mg (inj)","Antibacterial","Injection","Watch",500,500,[30,0,30]],
+ ["Ertapenem 1 g","Antibacterial","Injection","Watch",1000,1000,[0,10,20]],
+ ["Nitrofurantoin tab 100 mg","Antibacterial","Oral","Access",100,200,[12000,8000,80000]],
+ ["Amoxicillin/Clavulanic acid tab 1 g","Antibacterial","Oral","Access",1000,1500,[16100,14700,16800]],
+ ["Levofloxacin tab 500 mg","Antibacterial","Oral","Watch",500,500,[7700,9450,21000]],
+ ["Cefuroxime tab 250 mg","Antibacterial","Oral","Watch",250,500,[2030,10850,7000]],
+ ["Ciprofloxacin tab 500 mg","Antibacterial","Oral","Watch",500,1000,[7000,6000,5000]],
+ ["Doxycycline cap 100 mg","Antibacterial","Oral","Access",100,100,[3200,5000,5000]],
+ ["Metronidazole tab 200 mg","Antibacterial","Oral","Access",200,2000,[3000,4000,6000]],
+ ["Clindamycin 150 mg","Antibacterial","Oral","Access",150,1800,[600,2800,4000]],
+ ["Trimethoprim/Sulfamethoxazole tab 960 mg","Antibacterial","Oral","Access",960,1920,[300,2000,3000]],
+ ["Amoxicillin/Clavulanic acid syp 457 mg","Antibacterial","Oral","Access",457,1500,[400,1500,1000]],
+ ["Clarithromycin 500 mg","Antibacterial","Oral","Watch",500,500,[400,80,1000]],
+ ["Amoxicillin cap 500 mg","Antibacterial","Oral","Access",500,1500,[0,600,500]],
+ ["Nitrofurantoin syp 25 mg","Antibacterial","Oral","Access",25,200,[100,160,700]],
+ ["Azithromycin tab 250 mg","Antibacterial","Oral","Watch",250,300,[40,80,600]],
+ ["Trimethoprim/Sulfamethoxazole syp 240 mg","Antibacterial","Oral","Access",240,1920,[100,120,300]],
+ ["Fosfomycin 3 g","Antibacterial","Oral","Access",3000,3000,[0,60,200]],
+ ["Ciprofloxacin syp 250 mg","Antibacterial","Oral","Watch",250,1000,[30,20,50]],
+ ["Cefixime syp 100 mg","Antibacterial","Oral","Watch",100,400,[17,43,30]],
+ ["Azithromycin syp 200 mg","Antibacterial","Oral","Watch",200,300,[4,9,20]],
+ ["Fluconazole inj 200 mg","Antifungal","Injection","—",200,200,[15,40,45]],
+ ["Caspofungin inj 50 mg","Antifungal","Injection","—",50,50,[0,0,50]],
+ ["Anidulafungin inj 100 mg","Antifungal","Injection","—",100,100,[0,0,20]],
+ ["Liposomal Amphotericin-B 50 mg","Antifungal","Injection","—",50,0,[0,0,12]],
+ ["Fluconazole cap 50 mg","Antifungal","Oral","—",50,200,[160,100,200]],
+ ["Fluconazole cap 150 mg","Antifungal","Oral","—",150,200,[25,35,40]]
+];
+
+function freshState(){
+  var periods=[{id:'p1',label:'2023'},{id:'p2',label:'2024'},{id:'p3',label:'2025'}];
+  var drugs=SEED.map(function(r){
+    var d={id:uid(),name:r[0],cls:r[1],form:r[2],aware:r[3],strength:r[4],ddd:r[5],data:{All:{}}};
+    d.data.All[periods[0].id]=r[6][0]; d.data.All[periods[1].id]=r[6][1]; d.data.All[periods[2].id]=r[6][2];
+    return d;
+  });
+  return {title:'SAUC Antimicrobial Consumption Dashboard',periods:periods,drugs:drugs,segments:['All'],segment:'All',metric:'units',topForm:'Injection'};
+}
+var state;
+function load(){ try{var s=localStorage.getItem(KEY); if(s){return JSON.parse(s);}}catch(e){} return freshState(); }
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} }
+state=load();
+
+/* ================= helpers ================= */
+function segData(d){ if(!d.data[state.segment]) d.data[state.segment]={}; return d.data[state.segment]; }
+function units(d,pid){ var v=segData(d)[pid]; return (typeof v==='number'&&!isNaN(v))?v:0; }
+function metricVal(d,pid){
+  var u=units(d,pid);
+  if(state.metric==='ddd'){ if(!d.ddd||!d.strength) return 0; return u*d.strength/d.ddd; }
+  return u;
+}
+function abx(form){ return state.drugs.filter(function(d){return d.cls==='Antibacterial'&&d.form===form;}); }
+function periodTotal(list,pid){ return list.reduce(function(s,d){return s+metricVal(d,pid);},0); }
+function awareTotal(list,cat,pid){ return list.filter(function(d){return d.aware===cat;}).reduce(function(s,d){return s+metricVal(d,pid);},0); }
+function nf(n){ return Math.round(n).toLocaleString('en-US'); }
+var COL={inj:'#167C67',oral:'#46618C',access:'#2E7D46',watch:'#D98A1F',reserve:'#C0392B',ink:'#54635C',line:'#E2E7E3'};
+Chart.defaults.font.family="'Inter',sans-serif"; Chart.defaults.font.size=12; Chart.defaults.color=COL.ink;
+
+/* ================= dashboard render ================= */
+var charts={};
+function destroyCharts(){ Object.keys(charts).forEach(function(k){ if(charts[k]){charts[k].destroy();} }); charts={}; }
+function labels(){ return state.periods.map(function(p){return p.label;}); }
+function metricLabel(){ return state.metric==='ddd'?'DDD':'units'; }
+
+function renderKPIs(){
+  var box=document.getElementById('kpis'); var P=state.periods;
+  var inj=abx('Injection'), oral=abx('Oral'), all=inj.concat(oral);
+  if(P.length===0){ box.innerHTML=''; return; }
+  var last=P[P.length-1], prev=P.length>1?P[P.length-2]:null;
+  var lastTot=periodTotal(all,last.id);
+  var grand=P.reduce(function(s,p){return s+periodTotal(all,p.id);},0);
+  var accShare=lastTot?awareTotal(all,'Access',last.id)/lastTot*100:0;
+  var watShare=lastTot?awareTotal(all,'Watch',last.id)/lastTot*100:0;
+  var deltaHtml='';
+  if(prev){ var pt=periodTotal(all,prev.id); if(pt>0){ var dc=(lastTot/pt-1)*100; deltaHtml='<span class="delta '+(dc>=0?'up':'dn')+'">'+(dc>=0?'+':'')+dc.toFixed(1)+'% vs '+prev.label+'</span>'; } }
+  function card(lab,num,sub){ return '<div class="kpi"><p class="lab">'+lab+'</p><p class="num">'+num+'</p>'+(sub||'')+'</div>'; }
+  box.innerHTML =
+    card(last.label+' total ('+metricLabel()+')',nf(lastTot),deltaHtml||'<span class="delta">'+metricLabel()+'</span>')+
+    card('Access share · '+last.label,accShare.toFixed(1)+'%','<span class="delta">of antibacterials</span>')+
+    card('Watch share · '+last.label,watShare.toFixed(1)+'%','<span class="delta">of antibacterials</span>')+
+    card('Grand total',nf(grand),'<span class="delta">all periods</span>');
+}
+
+function yScale(){ return {beginAtZero:true,grid:{color:COL.line,drawTicks:false},border:{display:false},ticks:{callback:function(v){return v>=1000?(v/1000)+'k':v;}}}; }
+function xCat(){ return {grid:{display:false},border:{color:COL.line}}; }
+var baseTip={callbacks:{label:function(c){return c.dataset.label+': '+nf(c.parsed.y!=null?c.parsed.y:c.parsed.x)+' '+metricLabel();}}};
+
+function buildTotals(){
+  var inj=abx('Injection'), oral=abx('Oral');
+  charts.tot=new Chart(document.getElementById('cTotals'),{type:'bar',
+    data:{labels:labels(),datasets:[
+      {label:'Injection',data:state.periods.map(function(p){return Math.round(periodTotal(inj,p.id));}),backgroundColor:COL.inj,borderRadius:4,maxBarThickness:54},
+      {label:'Oral',data:state.periods.map(function(p){return Math.round(periodTotal(oral,p.id));}),backgroundColor:COL.oral,borderRadius:4,maxBarThickness:54}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:350},plugins:{legend:{display:false},tooltip:baseTip},scales:{x:xCat(),y:yScale()}}});
+}
+function stackOpt(){ return {responsive:true,maintainAspectRatio:false,animation:{duration:350},
+  plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){var t=0;c.chart.data.datasets.forEach(function(d){t+=d.data[c.dataIndex];});var p=t?(c.parsed.y/t*100).toFixed(1):'0';return c.dataset.label+': '+nf(c.parsed.y)+' ('+p+'%)';}}}},
+  scales:{x:Object.assign(xCat(),{stacked:true}),y:Object.assign(yScale(),{stacked:true})}}; }
+function buildAware(canvasId,form,withReserve){
+  var list=abx(form);
+  var ds=[
+    {label:'Access',data:state.periods.map(function(p){return Math.round(awareTotal(list,'Access',p.id));}),backgroundColor:COL.access,maxBarThickness:64},
+    {label:'Watch',data:state.periods.map(function(p){return Math.round(awareTotal(list,'Watch',p.id));}),backgroundColor:COL.watch,maxBarThickness:64}
+  ];
+  if(withReserve) ds.push({label:'Reserve',data:state.periods.map(function(p){return Math.round(awareTotal(list,'Reserve',p.id));}),backgroundColor:COL.reserve,maxBarThickness:64});
+  charts[canvasId]=new Chart(document.getElementById(canvasId),{type:'bar',data:{labels:labels(),datasets:ds},options:stackOpt()});
+}
+function buildTop(){
+  var list=abx(state.topForm).map(function(d){ var t=state.periods.reduce(function(s,p){return s+metricVal(d,p.id);},0); return {name:d.name,total:t}; });
+  list.sort(function(a,b){return b.total-a.total;}); list=list.slice(0,10);
+  charts.top=new Chart(document.getElementById('cTop'),{type:'bar',
+    data:{labels:list.map(function(d){return d.name;}),datasets:[{data:list.map(function(d){return Math.round(d.total);}),backgroundColor:(state.topForm==='Injection'?COL.inj:COL.oral),borderRadius:4,maxBarThickness:22}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:{duration:350},plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return nf(c.parsed.x)+' '+metricLabel();}}}},
+      scales:{x:{beginAtZero:true,grid:{color:COL.line,drawTicks:false},border:{display:false},ticks:{callback:function(v){return v>=1000?(v/1000)+'k':v;}}},y:{grid:{display:false},border:{color:COL.line},ticks:{font:{size:11}}}}}});
+}
+function renderDashboard(){
+  destroyCharts(); renderKPIs();
+  document.getElementById('mtag1').textContent=metricLabel();
+  buildTotals(); buildAware('cInj','Injection',true); buildAware('cOral','Oral',false); buildTop();
+}
+
+/* ================= data grid ================= */
+function renderHead(){
+  var tr=document.getElementById('headRow'); var h='';
+  h+='<th></th><th>Antibiotic</th><th>Class</th><th>Form</th><th>AWaRe</th><th>Strength mg</th><th>DDD mg</th>';
+  state.periods.forEach(function(p){
+    h+='<th class="per"><div class="per-head"><input data-per="'+p.id+'" value="'+p.label.replace(/"/g,'&quot;')+'" aria-label="Period label"><button class="col-del" data-delper="'+p.id+'" title="Delete period" aria-label="Delete period">✕</button></div></th>';
+  });
+  tr.innerHTML=h;
+}
+function opt(v,cur,list){ return list.map(function(o){return '<option'+(o===cur?' selected':'')+'>'+o+'</option>';}).join(''); }
+function renderBody(){
+  var tb=document.getElementById('editBody'); var rows='';
+  state.drugs.forEach(function(d){
+    var r='<tr data-id="'+d.id+'">';
+    r+='<td><button class="row-del" data-del="'+d.id+'" title="Delete" aria-label="Delete antibiotic">✕</button></td>';
+    r+='<td class="name-cell"><input data-f="name" value="'+String(d.name).replace(/"/g,'&quot;')+'"></td>';
+    r+='<td><select data-f="cls">'+opt(0,d.cls,['Antibacterial','Antifungal'])+'</select></td>';
+    r+='<td><select data-f="form">'+opt(0,d.form,['Injection','Oral'])+'</select></td>';
+    r+='<td><select data-f="aware">'+opt(0,d.aware,['Access','Watch','Reserve','—'])+'</select></td>';
+    r+='<td><input class="num" data-f="strength" value="'+d.strength+'"></td>';
+    r+='<td><input class="num" data-f="ddd" value="'+d.ddd+'"></td>';
+    state.periods.forEach(function(p){ r+='<td><input class="num" data-val="'+p.id+'" value="'+units(d,p.id)+'"></td>'; });
+    r+='</tr>'; rows+=r;
+  });
+  tb.innerHTML=rows;
+}
+function renderData(){
+  document.getElementById('dataNote').innerHTML='Editing segment: <b>'+state.segment+'</b>. Add periods for months or years, add or delete antibiotics, and edit any value. Changes auto-save in this browser and flow straight into the dashboard.';
+  renderHead(); renderBody();
+}
+
+/* ---- grid events ---- */
+document.getElementById('editBody').addEventListener('input',function(e){
+  var t=e.target, tr=t.closest('tr'); if(!tr) return;
+  var d=state.drugs.find(function(x){return x.id===tr.dataset.id;}); if(!d) return;
+  if(t.dataset.val!==undefined){ var n=parseFloat(t.value); segData(d)[t.dataset.val]=isNaN(n)?0:n; }
+  else { var f=t.dataset.f; if(f==='strength'||f==='ddd'){ var m=parseFloat(t.value); d[f]=isNaN(m)?0:m; } else { d[f]=t.value; } }
+  save();
+});
+document.getElementById('editBody').addEventListener('click',function(e){
+  var b=e.target.closest('[data-del]'); if(!b) return;
+  var id=b.getAttribute('data-del'); var d=state.drugs.find(function(x){return x.id===id;});
+  if(d && confirm('Delete "'+d.name+'"?')){ state.drugs=state.drugs.filter(function(x){return x.id!==id;}); save(); renderBody(); }
+});
+document.getElementById('headRow').addEventListener('input',function(e){
+  if(e.target.dataset.per!==undefined){ var p=state.periods.find(function(x){return x.id===e.target.dataset.per;}); if(p){ p.label=e.target.value; save(); } }
+});
+document.getElementById('headRow').addEventListener('click',function(e){
+  var b=e.target.closest('[data-delper]'); if(!b) return;
+  var pid=b.getAttribute('data-delper');
+  if(state.periods.length<=1){ alert('Keep at least one period.'); return; }
+  var p=state.periods.find(function(x){return x.id===pid;});
+  if(confirm('Delete period "'+p.label+'" and its values?')){
+    state.periods=state.periods.filter(function(x){return x.id!==pid;});
+    state.drugs.forEach(function(d){ Object.keys(d.data).forEach(function(seg){ delete d.data[seg][pid]; }); });
+    save(); renderData();
+  }
+});
+document.getElementById('addPeriod').addEventListener('click',function(){
+  var lab=prompt('New period label (e.g. 2026, or "Jan 2025"):'); if(lab===null) return;
+  lab=lab.trim()||('Period '+(state.periods.length+1));
+  state.periods.push({id:uid(),label:lab}); save(); renderData();
+});
+document.getElementById('addDrug').addEventListener('click',function(){
+  var d={id:uid(),name:'New antibiotic',cls:'Antibacterial',form:'Oral',aware:'Access',strength:0,ddd:0,data:{}};
+  d.data[state.segment]={}; state.drugs.push(d); save(); renderBody();
+  var tb=document.getElementById('editBody'); tb.lastElementChild.querySelector('input[data-f="name"]').focus();
+});
+
+/* ================= toolbar ================= */
+function renderSegSel(){
+  var s=document.getElementById('segSel');
+  s.innerHTML=state.segments.map(function(g){return '<option'+(g===state.segment?' selected':'')+'>'+g+'</option>';}).join('');
+}
+document.getElementById('segSel').addEventListener('change',function(e){
+  state.segment=e.target.value; save();
+  if(!document.getElementById('tabDash').classList.contains('hidden')) renderDashboard(); else renderData();
+});
+document.getElementById('segAdd').addEventListener('click',function(){
+  var n=prompt('Add a segment (e.g. Inpatient, Outpatient, Adult, Pediatric, or a prescriber name):'); if(!n) return;
+  n=n.trim(); if(!n||state.segments.indexOf(n)>=0){ if(n) state.segment=n; }
+  else { state.segments.push(n); }
+  state.segment=n; save(); renderSegSel();
+  if(!document.getElementById('tabData').classList.contains('hidden')) renderData(); else renderDashboard();
+});
+function setMetric(m){
+  state.metric=m; save();
+  document.getElementById('mUnits').setAttribute('aria-pressed',m==='units');
+  document.getElementById('mDdd').setAttribute('aria-pressed',m==='ddd');
+  if(!document.getElementById('tabDash').classList.contains('hidden')) renderDashboard();
+}
+document.getElementById('mUnits').addEventListener('click',function(){setMetric('units');});
+document.getElementById('mDdd').addEventListener('click',function(){setMetric('ddd');});
+function setTopForm(f){ state.topForm=f; save();
+  document.getElementById('segTopInj').setAttribute('aria-pressed',f==='Injection');
+  document.getElementById('segTopOral').setAttribute('aria-pressed',f==='Oral');
+  if(charts.top){ charts.top.destroy(); buildTop(); }
+}
+document.getElementById('segTopInj').addEventListener('click',function(){setTopForm('Injection');});
+document.getElementById('segTopOral').addEventListener('click',function(){setTopForm('Oral');});
+
+/* tabs */
+function showTab(which){
+  var dash=which==='dash';
+  document.getElementById('tabDash').classList.toggle('hidden',!dash);
+  document.getElementById('tabData').classList.toggle('hidden',dash);
+  document.getElementById('btnDash').setAttribute('aria-selected',dash);
+  document.getElementById('btnData').setAttribute('aria-selected',!dash);
+  if(dash) renderDashboard(); else renderData();
+}
+document.getElementById('btnDash').addEventListener('click',function(){showTab('dash');});
+document.getElementById('btnData').addEventListener('click',function(){showTab('data');});
+
+/* ================= export ================= */
+document.getElementById('exXlsx').addEventListener('click',function(){
+  var head=['Segment','Class','Form','Antibiotic','AWaRe','Strength (mg)','DDD (mg)'].concat(state.periods.map(function(p){return p.label;}));
+  function sheet(metric){
+    var aoa=[head];
+    state.segments.forEach(function(seg){
+      state.drugs.forEach(function(d){
+        var row=[seg,d.cls,d.form,d.name,d.aware,d.strength,d.ddd];
+        state.periods.forEach(function(p){
+          var u=(d.data[seg]&&typeof d.data[seg][p.id]==='number')?d.data[seg][p.id]:0;
+          if(metric==='ddd'){ row.push((d.ddd&&d.strength)?Math.round(u*d.strength/d.ddd):0); }
+          else row.push(u);
+        });
+        aoa.push(row);
+      });
+    });
+    return XLSX.utils.aoa_to_sheet(aoa);
+  }
+  var wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,sheet('units'),'Dispensing (units)');
+  XLSX.utils.book_append_sheet(wb,sheet('ddd'),'DDD');
+  XLSX.writeFile(wb,'SAUC_Antimicrobial_Consumption.xlsx');
+});
+document.getElementById('exPdf').addEventListener('click',function(){
+  if(document.getElementById('tabDash').classList.contains('hidden')) showTab('dash');
+  setTimeout(function(){window.print();},250);
+});
+document.getElementById('saveJson').addEventListener('click',function(){
+  var blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='SAUC_AMC_data.json'; a.click(); URL.revokeObjectURL(a.href);
+});
+document.getElementById('loadJson').addEventListener('click',function(){document.getElementById('fileIn').click();});
+document.getElementById('fileIn').addEventListener('change',function(e){
+  var f=e.target.files[0]; if(!f) return; var rd=new FileReader();
+  rd.onload=function(){ try{ var s=JSON.parse(rd.result); if(s.drugs&&s.periods){ state=s; if(!state.segments) state.segments=['All']; if(!state.segment) state.segment='All'; save(); renderSegSel(); showTab('dash'); } else alert('That file does not look like saved dashboard data.'); }catch(err){ alert('Could not read that file.'); } };
+  rd.readAsText(f); e.target.value='';
+});
+
+/* ================= init ================= */
+renderSegSel(); showTab('dash');
+
+/* ================= PWA ================= */
+if('serviceWorker' in navigator){ window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
+var deferredPrompt=null, installBtn=document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferredPrompt=e; installBtn.classList.remove('hidden'); });
+installBtn.addEventListener('click',function(){ if(!deferredPrompt){ alert('To install: use your browser menu — "Install this site as an app" (desktop) or "Add to Home Screen" (mobile).'); return; } deferredPrompt.prompt(); deferredPrompt.userChoice.finally(function(){ deferredPrompt=null; installBtn.classList.add('hidden'); }); });
+window.addEventListener('appinstalled',function(){ installBtn.classList.add('hidden'); });
+</script>
+</body>
+</html>
